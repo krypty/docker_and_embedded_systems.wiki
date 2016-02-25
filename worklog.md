@@ -41,3 +41,35 @@ Attention: la configuration de la cible a été modifiée:
 * ajout d'un passwd root afin de pouvoir utiliser scp (ssh ok sans cette modif)
 
 Rédaction d'une première version du cahier des charges et d'un planning
+
+## 25.02.2016
+
+Suite à une discussion avec un camarade de classe, ce dernier m'a fait remarqué que le script que j'utilisait pour cloner et customiser buildroot n'était plus à jour. Il m'a passé un autre document avec un patch et des adresses git à jour. Ce document se nomme "sp.02.2_mas_csel_environnement_linux_embarque_exercices.pdf" rédigé par M.Gachet
+
+Grâce à ce document, l'erreur de compilation concernant ncurses a disparu et j'ai pu cross compiler et deployer un hello world sur la cible.
+
+Note: j'ai adapté le script "install-environment" pour le rendre fonctionnel sur mon système Archlinux (apt-get est remplacé par pacman). Ce script est uniquement destiné à mes besoins personnels et n'est pas forcément adapté à une autre distribution basée sur Archlinux ou pas.
+Voici le script en question:
+
+``` bash
+#!/bin/bash
+SCRIPTDIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+echo "${SCRIPTDIR}"
+
+sudo mkdir -p /tftpboot
+sudo chown $USER /tftpboot
+
+#install buildroot repository & generte rootfs + Linux kernel + u-boot
+mkdir -p ~/workspace/xu3
+cd ~/workspace/xu3
+git clone git://git.buildroot.net/buildroot
+cd buildroot
+git checkout -b xu3 2015.11.1
+patch -p1 < ${SCRIPTDIR}/config/buildroot-xu3.patch
+cp ${SCRIPTDIR}/config/bl* board/hardkernel/xu3
+cp ${SCRIPTDIR}/config/tz* board/hardkernel/xu3
+chmod +x board/hardkernel/xu3/post_image_creation.sh
+chmod +x board/hardkernel/xu3/pre_image_creation.sh
+make odroidxu3_defconfig
+```
+

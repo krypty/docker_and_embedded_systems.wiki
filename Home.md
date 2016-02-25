@@ -1,1 +1,4 @@
-Welcome to the docker_and_embedded_systems wiki!
+# Bienvenue sur le wiki Docker and embedded systems !
+
+Liens:
+* [[worklog]] - Journal de travail

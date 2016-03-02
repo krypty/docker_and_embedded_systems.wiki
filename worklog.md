@@ -72,4 +72,58 @@ chmod +x board/hardkernel/xu3/post_image_creation.sh
 chmod +x board/hardkernel/xu3/pre_image_creation.sh
 make odroidxu3_defconfig
 ```
+## 02.03.2016
+
+Tentative de compilation de Docker sur Intel x64.
+Pour compiler Docker, il faut que Docker soit installé (voir [Setting Up a Dev Environnment](https://docs.docker.com/v1.5/contributing/devenvironment/))!
+
+Il faut que Docker soit installé, pour ce faire j'ai suivi ce lien [https://docs.docker.com/v1.5/installation/]
+
+Note: sous Ubuntu, il ne faut pas oublier de reboot la machine après l'installation et d'ajouter l'utilisateur courant au groupe docker:
+
+``` bash
+sudo groupadd docker
+sudo chown root:docker /var/run/docker.sock
+sudo usermod -a -G docker $USERNAME 
+sudo reboot
+```
+
+Avant de continuer, on s'assure que Docker est fonctionnel en tenant de lancer bash depuis un container Ubuntu
+``` bash
+sudo docker -d
+sudo docker run -i -t ubuntu /bin/bash 
+```
+
+La compilation:
+
+``` bash
+mkdir ~/docker_build && cd ~/docker_build
+$ git clone https://git@github.com/docker/docker
+$ cd docker
+```
+
+De manière à pouvoir reproduire ces manipulations sans trop de problèmes, j'ai choisi de figer la version de Docker sur laquelle on va se baser, à savoir docker v1.10.2
+
+``` bash
+git checkout tags/v1.10.2 -b my_docker_branch
+```
+
+Lancement de la compilation
+``` bash
+make build
+make cross
+```
+
+Dans le dossier ./bundles/1.10.2/cross/linux/arm on trouve le binaire prêt à être copié sur la cible
+
+Note: en raison de problèmes liés à ssh, je n'ai pas pu me connecter à la cible et faire un scp. J'ai donc effectué le transfert via clé usb.
+
+``` bash
+# à faire sur la cible
+mount -t vfat /dev/sda1 /mnt/usb
+cp /mnt/usb/docker-1.10.2 /docker
+chmod +x /docker
+```
+
+On peut vérifier que docker est fonctionnel en faisant un `./docker --help`
 

@@ -84,14 +84,14 @@ Note: sous Ubuntu, il ne faut pas oublier de reboot la machine après l'installa
 ``` bash
 sudo groupadd docker
 sudo chown root:docker /var/run/docker.sock
-sudo usermod -a -G docker $USERNAME 
+sudo usermod -a -G docker $USERNAME
 sudo reboot
 ```
 
 Avant de continuer, on s'assure que Docker est fonctionnel en tenant de lancer bash depuis un container Ubuntu
 ``` bash
 sudo docker -d
-sudo docker run -i -t ubuntu /bin/bash 
+sudo docker run -i -t ubuntu /bin/bash
 ```
 
 La compilation:
@@ -127,3 +127,17 @@ chmod +x /docker
 
 On peut vérifier que docker est fonctionnel en faisant un `./docker --help`
 
+## 07.03.2016
+
+La cross compilation évoquée le 02.03.2016 fonctionne et produit bien un binaire exécutable sur la cible ARM mais le binaire n'intègre pas toutes les fonctionnalités désirées.
+En effet, le binaire intègre que la partie cliente de Docker, celle qui permet de se connecter à un remote daemon; mais il n'est pas possible de faire tourner des containers sur la cible car le binaire n'intègre pas l'autre fonctionnalité essentielle de Docker, le deamon.
+
+Cette semaine, j'ai donc exploré plusieurs pistes dans le but d'obtenir un binaire complet intégrant le daemon. Voici les pistes et idées que j'ai explorée
+
+1. Modifier le Makefile de Docker pour autoriser l'intégration du daemon (flag CLIENTONLY="") --> erreurs de compilation. TODO: investiguer un peu plus cette solution.
+
+2. Voir comment le paquet Docker de Alarm a été cross compilé et s'en inspiré
+
+3. Utiliser le binaire de Docke de Alarm --> problème: les libs ne sont pas intégrées au binaire, il faut donc les trouver et les installer sur le système. toask: est-ce que ces libs peuvent être ajoutées à la création du système avec buildroot ou en modifiant le kernel actuel ?
+
+Modification du planning: utiliser Alarm comme base (comme cela avait été fait pour le travail de Bachelor de l'étudiant) et continuer sur la sécurité afin d'ajouter de la valeur à ce PA. Revenir à la fin sur la cross compilation de Docker.

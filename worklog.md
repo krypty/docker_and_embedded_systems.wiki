@@ -138,6 +138,206 @@ Cette semaine, j'ai donc exploré plusieurs pistes dans le but d'obtenir un bina
 
 2. Voir comment le paquet Docker de Alarm a été cross compilé et s'en inspiré
 
-3. Utiliser le binaire de Docke de Alarm --> problème: les libs ne sont pas intégrées au binaire, il faut donc les trouver et les installer sur le système. toask: est-ce que ces libs peuvent être ajoutées à la création du système avec buildroot ou en modifiant le kernel actuel ?
+3. Utiliser le binaire de Docker de Alarm --> problème: les libs ne sont pas intégrées au binaire, il faut donc les trouver et les installer sur le système. toask: est-ce que ces libs peuvent être ajoutées à la création du système avec buildroot ou en modifiant le kernel actuel ?
 
 Modification du planning: utiliser Alarm comme base (comme cela avait été fait pour le travail de Bachelor de l'étudiant) et continuer sur la sécurité afin d'ajouter de la valeur à ce PA. Revenir à la fin sur la cross compilation de Docker.
+
+## 09.03.2016
+
+J'ai tenté de savoir si le système actuellement installé sur la cible remplisser les pre-requis pour y faire tourner Docker.
+Docker fournit un script qui permet de vérifier la configuration du système, ce script se nomme check-config.sh et se trouve dans ./contrib/check-config.sh.
+
+Quand j'exécute ce script sur ma machine personnelle, le test passe:
+
+``` bash
+info: reading kernel config from /proc/config.gz ...
+
+Generally Necessary:
+- cgroup hierarchy: properly mounted [/sys/fs/cgroup]
+- CONFIG_NAMESPACES: enabled
+- CONFIG_NET_NS: enabled
+- CONFIG_PID_NS: enabled
+- CONFIG_IPC_NS: enabled
+- CONFIG_UTS_NS: enabled
+- CONFIG_DEVPTS_MULTIPLE_INSTANCES: enabled
+- CONFIG_CGROUPS: enabled
+- CONFIG_CGROUP_CPUACCT: enabled
+- CONFIG_CGROUP_DEVICE: enabled
+- CONFIG_CGROUP_FREEZER: enabled
+- CONFIG_CGROUP_SCHED: enabled
+- CONFIG_CPUSETS: enabled
+- CONFIG_MEMCG: enabled
+- CONFIG_MACVLAN: enabled (as module)
+- CONFIG_VETH: enabled (as module)
+- CONFIG_BRIDGE: enabled (as module)
+- CONFIG_BRIDGE_NETFILTER: enabled (as module)
+- CONFIG_NF_NAT_IPV4: enabled (as module)
+- CONFIG_IP_NF_FILTER: enabled (as module)
+- CONFIG_IP_NF_TARGET_MASQUERADE: enabled (as module)
+- CONFIG_NETFILTER_XT_MATCH_ADDRTYPE: enabled (as module)
+- CONFIG_NETFILTER_XT_MATCH_CONNTRACK: enabled (as module)
+- CONFIG_NF_NAT: enabled (as module)
+- CONFIG_NF_NAT_NEEDED: enabled
+- CONFIG_POSIX_MQUEUE: enabled
+
+Optional Features:
+- CONFIG_USER_NS: missing
+- CONFIG_SECCOMP: enabled
+- CONFIG_MEMCG_KMEM: enabled
+- CONFIG_MEMCG_SWAP: enabled
+- CONFIG_MEMCG_SWAP_ENABLED: enabled
+- CONFIG_BLK_CGROUP: enabled
+- CONFIG_IOSCHED_CFQ: enabled
+- CONFIG_BLK_DEV_THROTTLING: enabled
+- CONFIG_CGROUP_PERF: missing
+- CONFIG_CGROUP_HUGETLB: missing
+- CONFIG_NET_CLS_CGROUP: enabled (as module)
+- CONFIG_CGROUP_NET_PRIO: missing
+- CONFIG_CFS_BANDWIDTH: enabled
+- CONFIG_FAIR_GROUP_SCHED: enabled
+- CONFIG_RT_GROUP_SCHED: missing
+- CONFIG_EXT3_FS: missing
+- CONFIG_EXT3_FS_XATTR: missing
+- CONFIG_EXT3_FS_POSIX_ACL: missing
+- CONFIG_EXT3_FS_SECURITY: missing
+    (enable these ext3 configs if you are using ext3 as backing filesystem)
+- CONFIG_EXT4_FS: enabled (as module)
+- CONFIG_EXT4_FS_POSIX_ACL: enabled
+- CONFIG_EXT4_FS_SECURITY: enabled
+- Storage Drivers:
+  - "aufs":
+    - CONFIG_AUFS_FS: missing
+  - "btrfs":
+    - CONFIG_BTRFS_FS: enabled (as module)
+  - "devicemapper":
+    - CONFIG_BLK_DEV_DM: enabled (as module)
+    - CONFIG_DM_THIN_PROVISIONING: enabled (as module)
+  - "overlay":
+    - CONFIG_OVERLAY_FS: enabled (as module)
+  - "zfs":
+    - /dev/zfs: missing
+    - zfs command: missing
+    - zpool command: missing
+```
+
+Cependant, quand je veux exécuter ce script sur la cible, bash ne fonctionne pas.
+Après quelques recherches, je trouve que busybox ne fournit pas bash mais ash et que les scripts ne sont pas interopérables. Je décide donc de laisser tomber ce script.
+Je remarque que le script en question est inspiré d'un autre script `lxc-check-config.ln`. Celui-ci utilisant sh et comme lxc est un pre-requis de docker, je me suis dit que si ce script ne passait pas alors il n'y a aucune chance que celui de Docker passe.
+
+J'ai donc exécuté le script lxc sur la cible.
+
+``` bash
+--- Namespaces ---
+Namespaces: ./lxc-checkconfig.in: line 65: zgrep: not found
+required
+Utsname namespace: ./lxc-checkconfig.in: line 66: zgrep: not found
+missing
+Ipc namespace: ./lxc-checkconfig.in: line 67: zgrep: not found
+required
+Pid namespace: ./lxc-checkconfig.in: line 68: zgrep: not found
+required
+User namespace: ./lxc-checkconfig.in: line 69: zgrep: not found
+missing
+Network namespace: ./lxc-checkconfig.in: line 70: zgrep: not found
+missing
+Multiple /dev/pts instances: ./lxc-checkconfig.in: line 71: zgrep: not found
+missing
+
+--- Control groups ---
+./lxc-checkconfig.in: line 82: zgrep: not found
+./lxc-checkconfig.in: line 89: zgrep: not found
+Cgroup: ./lxc-checkconfig.in: line 91: zgrep: not found
+required
+Cgroup namespace: ./lxc-checkconfig.in: line 98: zgrep: not found
+required
+Cgroup device: ./lxc-checkconfig.in: line 99: zgrep: not found
+missing
+Cgroup sched: ./lxc-checkconfig.in: line 100: zgrep: not found
+missing
+Cgroup cpu account: ./lxc-checkconfig.in: line 101: zgrep: not found
+missing
+Cgroup memory controller: sh: 3: unknown operand
+./lxc-checkconfig.in: line 107: zgrep: not found
+missing
+./lxc-checkconfig.in: line 108: zgrep: not found
+
+--- Misc ---
+Veth pair device: ./lxc-checkconfig.in: line 111: zgrep: not found
+missing
+Macvlan: ./lxc-checkconfig.in: line 112: zgrep: not found
+missing
+Vlan: ./lxc-checkconfig.in: line 113: zgrep: not found
+missing
+File capabilities: sh: 2: unknown operand
+
+Note : Before booting a new kernel, you can check its configuration
+usage : CONFIG=/path/to/config ./lxc-checkconfig.in
+```
+
+On remarque déjà que le script utilise un utilitaire zgrep qui n'est pas disponible sur la cible...
+J'ai donc modifié le script de manière à remplacer zgrep par grep:
+
+Par chance, j'ai trouvé un patch qui supprime la dépendance à zgrep.
+lien: https://github.com/armcc/lxc/raw/8c6edda4fc43056081ae7a32024fd6dd2d6638f9/src/lxc/lxc-checkconfig.in
+
+En relançant le script sur la cible, on obtient:
+
+```bash
+--- Namespaces ---
+Namespaces: enabled
+Utsname namespace: enabled
+Ipc namespace: enabled
+Pid namespace: enabled
+User namespace: missing
+Network namespace: enabled
+Multiple /dev/pts instances: missing
+
+--- Control groups ---
+Cgroup: enabled
+Cgroup namespace: required
+Cgroup device: missing
+Cgroup sched: enabled
+Cgroup cpu account: enabled
+Cgroup memory controller: missing
+Cgroup cpuset: missing
+
+--- Misc ---
+Veth pair device: enabled
+Macvlan: enabled
+Vlan: enabled
+Bridges: enabled
+Advanced netfilter: enabled
+CONFIG_NF_NAT_IPV4: enabled
+CONFIG_NF_NAT_IPV6: enabled
+CONFIG_IP_NF_TARGET_MASQUERADE: enabled
+CONFIG_IP6_NF_TARGET_MASQUERADE: enabled
+CONFIG_NETFILTER_XT_TARGET_CHECKSUM: enabled
+
+--- Checkpoint/Restore ---
+checkpoint restore: missing
+CONFIG_FHANDLE: missing
+CONFIG_EVENTFD: enabled
+CONFIG_EPOLL: enabled
+CONFIG_UNIX_DIAG: missing
+CONFIG_INET_DIAG: enabled
+CONFIG_PACKET_DIAG: missing
+CONFIG_NETLINK_DIAG: enabled
+File capabilities: enabled
+
+Note : Before booting a new kernel, you can check its configuration
+usage : CONFIG=/path/to/config ./lxc-checkconfig.in
+```
+
+On remarque que certains modules du kernel sont manquants comme "User namespace" par exemple.
+Les pré-requis de lxc ne sont pas satisfaits, donc ceux de Docker non plus.
+
+J'ai ensuite tenté d'installer un système tout frais sur une autre carte SD (personnelle) en suivant le document "sp.02.2_mas_csel_environnement_linux_embarque_exercices.pdf" de M. Gachet.
+J'ai fais ceci dans le but futur d'ajouter les modules du kernel requis pour docker/lxc grâce à Buildroot. Avant de bidouiller la configuration avec Buildroot, je vous être capable de reproduire un système neuf et sain.
+J'ai simplement repris là où je m'étais arrêté le 25.02.2016 et j'ai flashé sur la carte SD les différents fichiers images.
+
+_Note: je n'ai pas utilisé la VM fournie pour ces étapes._
+
+J'ai ensuite booté sur la cible, j'arrive à me rendre dans u-boot (en appuyant sur un touche au boot) mais j'ai un kernel panic autrement. Impossible d'arriver sur un prompt.
+
+Je crois deviner que la VM est indispensable car il semblerait qu'on boot depuis un kernel en réseau (**TOASK**: demander au prof si c'est bien le cas)
+

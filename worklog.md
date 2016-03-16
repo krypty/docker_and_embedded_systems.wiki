@@ -341,3 +341,16 @@ J'ai ensuite booté sur la cible, j'arrive à me rendre dans u-boot (en appuyant
 
 Je crois deviner que la VM est indispensable car il semblerait qu'on boot depuis un kernel en réseau (**TOASK**: demander au prof si c'est bien le cas)
 
+
+## 13.03.2016
+
+Nouvelles tentatives de cross compiler Docker sur ARM. J'ai testé plusieurs choses mais d'une part je me souviens plus de tout ce que j'ai testé et il n'y a pas grand chose de pertinant à dire
+
+Le prof a proposé de me montrer comment générer un système depuis zéro. On a pris rendez-vous le mercredi 16.03.2016
+
+## 16.03.2016
+
+Rendez-vous a Fribourg avec le prof pour installer le système ensemble. Après de multiples essais, le système n'a pas pu démarrer. Cependant, j'ai compris les principes généraux et je peux reproduire ce qu'il m'a montré.
+
+Avec l'accord du prof, la suite de projet s'orientera sur la partie sécurité afin d'amener de la plus value à ce PA. Paralèlement à ça, je réessayerai de cross compiler mais ceci ne sera plus la priorité pour l'instant.
+

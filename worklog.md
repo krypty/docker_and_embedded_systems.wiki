@@ -354,3 +354,115 @@ Rendez-vous a Fribourg avec le prof pour installer le système ensemble. Après 
 
 Avec l'accord du prof, la suite de projet s'orientera sur la partie sécurité afin d'amener de la plus value à ce PA. Paralèlement à ça, je réessayerai de cross compiler mais ceci ne sera plus la priorité pour l'instant.
 
+
+## 21.03.2016
+
+Enfin ! Génération de la cible depuis les sources ok !
+
+Note: formater la carte SD avec que des zéro au préalable
+
+Voici le script qui permet de générer la SD correctement:
+
+``` bash
+#!/bin/bash
+
+sudo dd if=/dev/zero of=/dev/sdc bs=4k count=32768
+sudo parted /dev/sdc mklabel msdos
+sudo parted /dev/sdc mkpart primary ext4 131072s 2228223s
+sudo parted /dev/sdc mkpart primary ext4 2228224s 4325375s
+sudo mkfs.ext4 /dev/sdc2 -L usrfs
+#sudo mkfs.ext4 /dev/sdc1 -L rootfs
+sync
+sudo dd if=/tftpboot/xu3-bl1.bin of=/dev/sdc bs=512 seek=1
+sudo dd if=/tftpboot/xu3-bl2.bin of=/dev/sdc bs=512 seek=31
+sudo dd if=/tftpboot/xu3-tzsw.bin of=/dev/sdc bs=512 seek=2111
+sudo dd if=/tftpboot/xu3-u-boot.bin of=/dev/sdc bs=512 seek=63
+sudo dd if=/tftpboot/xu3-uImage of=/dev/sdc bs=512 seek=6304
+sudo dd if=/tftpboot/exynos5422-odroidxu3.dtb of=/dev/sdc bs=512 seek=22688
+sudo dd if=/tftpboot/xu3-rootfs.ext4 of=/dev/sdc bs=512 seek=131072
+sync
+```
+
+Sources: sp.02.2_mas_csel_environnement_linux_embarque_exercices.pdf
+
+Par curiosité et sachant que le système généré était plus récent, j'ai réevalué le système avec le script check-config.sh fourni par Docker comme expliqué le 09.03.2016.
+Cette fois bash est installé avec la cible et donc on peut exécuter le script. Voici le résultat:
+
+``` bash
+/ # ./check-config.sh
+info: reading kernel config from /proc/config.gz ...
+
+Generally Necessary:
+- cgroup hierarchy: nonexistent??
+    (see https://github.com/tianon/cgroupfs-mount)
+- CONFIG_NAMESPACES: enabled
+- CONFIG_NET_NS: enabled
+- CONFIG_PID_NS: enabled
+- CONFIG_IPC_NS: enabled
+- CONFIG_UTS_NS: enabled
+- CONFIG_DEVPTS_MULTIPLE_INSTANCES: missing
+- CONFIG_CGROUPS: enabled
+- CONFIG_CGROUP_CPUACCT: enabled
+- CONFIG_CGROUP_DEVICE: enabled
+- CONFIG_CGROUP_FREEZER: enabled
+- CONFIG_CGROUP_SCHED: missing
+- CONFIG_CPUSETS: enabled
+- CONFIG_MEMCG: enabled
+- CONFIG_KEYS: enabled
+- CONFIG_MACVLAN: missing
+- CONFIG_VETH: missing
+- CONFIG_BRIDGE: missing
+- CONFIG_BRIDGE_NETFILTER: missing
+- CONFIG_NF_NAT_IPV4: missing
+- CONFIG_IP_NF_FILTER: missing
+- CONFIG_IP_NF_TARGET_MASQUERADE: missing
+- CONFIG_NETFILTER_XT_MATCH_ADDRTYPE: missing
+- CONFIG_NETFILTER_XT_MATCH_CONNTRACK: missing
+- CONFIG_NF_NAT: missing
+- CONFIG_NF_NAT_NEEDED: missing
+- CONFIG_POSIX_MQUEUE: enabled
+
+Optional Features:
+- CONFIG_USER_NS: missing
+- CONFIG_SECCOMP: enabled
+- CONFIG_CGROUP_PIDS: missing
+- CONFIG_MEMCG_KMEM: enabled
+- CONFIG_MEMCG_SWAP: missing
+- CONFIG_MEMCG_SWAP_ENABLED: missing
+- CONFIG_BLK_CGROUP: missing
+- CONFIG_IOSCHED_CFQ: enabled
+- CONFIG_BLK_DEV_THROTTLING: missing
+- CONFIG_CGROUP_PERF: enabled
+- CONFIG_CGROUP_HUGETLB: missing
+- CONFIG_NET_CLS_CGROUP: missing
+- CONFIG_CGROUP_NET_PRIO: missing
+- CONFIG_CFS_BANDWIDTH: missing
+- CONFIG_FAIR_GROUP_SCHED: missing
+- CONFIG_RT_GROUP_SCHED: missing
+- CONFIG_EXT3_FS: enabled
+- CONFIG_EXT3_FS_XATTR: missing
+- CONFIG_EXT3_FS_POSIX_ACL: enabled
+- CONFIG_EXT3_FS_SECURITY: enabled
+    (enable these ext3 configs if you are using ext3 as backing filesystem)
+- CONFIG_EXT4_FS: enabled
+- CONFIG_EXT4_FS_POSIX_ACL: enabled
+- CONFIG_EXT4_FS_SECURITY: enabled
+- Storage Drivers:
+  - "aufs":
+    - CONFIG_AUFS_FS: missing
+  - "btrfs":
+    - CONFIG_BTRFS_FS: enabled (as module)
+  - "devicemapper":
+    - CONFIG_BLK_DEV_DM: enabled
+    - CONFIG_DM_THIN_PROVISIONING: missing
+  - "overlay":
+    - CONFIG_OVERLAY_FS: enabled (as module)
+  - "zfs":
+    - /dev/zfs: missing
+    - zfs command: missing
+    - zpool command: missing
+```
+
+On a ici la liste des modules manquants nécessaires à Docker.
+Comme annoncé dans le planning, on reviendra sur la construction de Docker sur un système généré par nos mains.
+

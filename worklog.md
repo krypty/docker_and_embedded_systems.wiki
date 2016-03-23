@@ -489,15 +489,8 @@ Pour résoudre la première erreur, il suffit de supprimer le dossier suivant et
 rm -rf /var/lib/docker
 ```
 
-Ensuite pour l'erreur XXXX. Il semblerait (selon: XXXX) que cela soit dû à un manque de place sur /.
+Ensuite pour l'erreur `FATA[0011]`. Il semblerait (selon: https://github.com/docker/docker/issues/17399) que cela soit dû à un manque de place sur /.
 En effet, après investigation, la partition root semble pleine.
-
-``` bash
-# df -h
-XX
-XX
-XX
-```
 
 Tentative d'étendre la partition root avec resize2fs --> impossible de démarrer sur la SD
 
@@ -505,11 +498,58 @@ Tentative d'étendre la partition root avec resize2fs --> impossible de démarre
 
 Nouvelle version du script pour générer la carte SD ! Voir le repository de projet --> https://github.com/krypty/docker_and_embedded_systems/blob/master/write_system_on_sd.sh
 Je l'ai commit de manière à pouvoir la maintenir plus facilement.
+Désormais la partition root peut réellement utiliser les 1GB à disposition.
 
 Entre temps et sachant qu'on devait partir des sources de Docker pour compiler un binaire statiquement linké ARM, je me suis dit que plutôt qu'utiliser mon odroid personnel pour compiler ce binaire (et qui jusqu'à présent n'a pas pu se concrétiser) qu'il était plus judicieux d'utiliser QEMU + Docker sur mon ordinateur portable pour:
 - profiter de meilleures performances pour compiler le binaire
 - avoir un environnement de développement pour créer des containers ARM. Il ne reste ensuite plus qu'à copier le Dockerfile sur la cible pour obtenir le container développé
 - parce que je trouve ceci intéressant et que cela aurait une place dans mon rapport
 
+--> Laissons ceci de côté pour l'instant et tentons de faire fonctionner docker sur la cible !
 
+Il reste toujours cette erreur `FATA[0011]` à corriger ! D'après ce lien (https://github.com/docker/docker/issues/6325) il manque un module dans le kernel. Ce module se nomme: CONFIG_DM_THIN_PROVISIONING. Je suis allé vérifier s'il était bien absent grâce au script check-config de Docker.
 
+``` bash
+# ./check-config.sh | grep -i CONFIG_DM_THIN_PROVISIONING
+    - CONFIG_DM_THIN_PROVISIONING: missing
+```
+En effet, ce module est manquant. Il est temps de customizer un peu ce kernel !
+
+En suivant le pdf "odroid_xu3.pdf", j'ai pu activer ce module:
+
+``` bash
+make clean
+make odroidxu3_defconfig
+make linux-menuconfig
+```
+
+On recherche directement le module par son nom en appuyant sur "/". Après l'avoir activer et sauver la configuraion, on peut vérifier si le module a bien été marqué comme activé dans le fichier .config
+
+``` bash
+vim output/build/linux-4.3.3/.config
+```
+
+Pour reflasher le kernel, il suffit de recopier uImage sur la SD
+```bash
+sudo dd if=/tftpboot/xu3-uImage of=/dev/sdc bs=512 seek=6304
+```
+
+Ça progresse, l'erreur est partie mais Docker ne trouve pas l'exécutable mkfs.ext4:
+
+```bash
+# ./docker-1.9.1 daemon
+INFO[0000] API listen on /var/run/docker.sock
+WARN[0000] Udev sync is not supported. This will lead to unexpected behavior, data loss and errors. For more information, see https://docs.docker.com/reference/commandline/daemon/#daemon-storage-driver-option
+WARN[0000] Usage of loopback devices is strongly discouraged for production use. Please use `--storage-opt dm.thinpooldev` or use `man docker` to refer to dm.thinpooldev section.
+WARN[0078] XFS is not supported in your system. Either the kernel doesnt support it or mkfs.xfs is not in your PATH. Defaulting to ext4 filesystem
+ERRO[0078] [graphdriver] prior storage driver "devicemapper" failed: exec: "mkfs.ext4": executable file not found in $PATH
+FATA[0078] Error starting daemon: error initializing graphdriver: exec: "mkfs.ext4": executable file not found in $PATH
+```
+
+J'ai ajouté le package E2FSPROGS de buildroot (`make menuconfig`) qui devrait fournir les exécutables mkfs.ext[234]
+
+Je suppose qu'il faut que je regénère la sd dans son intégralité. Je verrais si j'ai le temps de le faire encore aujourd'hui mais c'est déjà tard...
+
+J'ai aussi comparer (avec un diff) les modules manquants sur mon portable et sur la cible pour voir ceux qui étaient absolument nécessaire.
+
+J'ai fait plusieurs commits sur la branche xu3 du dossier buildroot (pas mon repo Github mais celui de HEIA-FR) afin de pouvoir revenir en arrière et voir quels changements sur les fichiers .config (celui du kernel et celui de buildroot) ont été faits. *TODO* Mettre ces fichiers .config sur mon repo github.

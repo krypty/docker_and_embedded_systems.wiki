@@ -466,3 +466,50 @@ Optional Features:
 On a ici la liste des modules manquants nécessaires à Docker.
 Comme annoncé dans le planning, on reviendra sur la construction de Docker sur un système généré par nos mains.
 
+## 23.03.2016
+
+Sur le wiki suivant: https://github.com/umiddelb/armhf/wiki/Installing,-running,-using-docker-on-armhf-%28ARMv7%29-devices#updating-from-docker-version-101 on propose un Dockerfile qui va construire un binaire statiquement pour ARM linké en utilisant un container docker. L'inconvénient est qu'il faut _lancer ce container sur une machine ARM_ (donc pas de cross compilation possible). Je l'ai lancé sur mon odroid C1 (personnel) mais après quelques heures de compilation, cela a planté car il n'y avait plus de mémoire disponible. (*TODO* ressayer avec un swap sur le odroid)
+
+J'ai ensuite vu que sur le repository, l'auteur avait mis a disposition un binaire deja compilé. J'ai donc décider de le télécharger pour le tester sur la cible (odroid XU3, fourni par l'école).
+
+Le daemon a l'air d'être fourni avec le binaire (contrairement à ce que propose Docker officiellement). Quand on lance le daemon on obtient:
+
+``` bash
+# ./docker-1.9.1 daemon
+INFO[0010] API listen on /var/run/docker.sock
+WARN[0011] Udev sync is not supported. This will lead to unexpected behavior, data loss and errors. For more informat
+[ 2064.038501] device-mapper: table: 254:0: thin-pool: unknown target type
+[ 2064.043692] device-mapper: ioctl: error adding target to table
+FATA[0011] Error starting daemon: error initializing graphdriver: Error running deviceCreate (CreatePool) dm_task_run
+```
+
+Pour résoudre la première erreur, il suffit de supprimer le dossier suivant et de relancer la commande précédante:
+
+``` bash
+rm -rf /var/lib/docker
+```
+
+Ensuite pour l'erreur XXXX. Il semblerait (selon: XXXX) que cela soit dû à un manque de place sur /.
+En effet, après investigation, la partition root semble pleine.
+
+``` bash
+# df -h
+XX
+XX
+XX
+```
+
+Tentative d'étendre la partition root avec resize2fs --> impossible de démarrer sur la SD
+
+--> Génération d'une nouvelle carte SD...
+
+Nouvelle version du script pour générer la carte SD ! Voir le repository de projet --> https://github.com/krypty/docker_and_embedded_systems/blob/master/write_system_on_sd.sh
+Je l'ai commit de manière à pouvoir la maintenir plus facilement.
+
+Entre temps et sachant qu'on devait partir des sources de Docker pour compiler un binaire statiquement linké ARM, je me suis dit que plutôt qu'utiliser mon odroid personnel pour compiler ce binaire (et qui jusqu'à présent n'a pas pu se concrétiser) qu'il était plus judicieux d'utiliser QEMU + Docker sur mon ordinateur portable pour:
+- profiter de meilleures performances pour compiler le binaire
+- avoir un environnement de développement pour créer des containers ARM. Il ne reste ensuite plus qu'à copier le Dockerfile sur la cible pour obtenir le container développé
+- parce que je trouve ceci intéressant et que cela aurait une place dans mon rapport
+
+
+

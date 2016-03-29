@@ -553,3 +553,40 @@ Je suppose qu'il faut que je regénère la sd dans son intégralité. Je verrais
 J'ai aussi comparer (avec un diff) les modules manquants sur mon portable et sur la cible pour voir ceux qui étaient absolument nécessaire.
 
 J'ai fait plusieurs commits sur la branche xu3 du dossier buildroot (pas mon repo Github mais celui de HEIA-FR) afin de pouvoir revenir en arrière et voir quels changements sur les fichiers .config (celui du kernel et celui de buildroot) ont été faits. *TODO* Mettre ces fichiers .config sur mon repo github.
+
+
+## 24.03.2016
+
+La compilation du binaire Docker sur mon odroid personnel plante environ 1h30 après l'avoir lancé. Manque de RAM pour compléter la compilation ? La compilation freeze complètement l'Odroid, il devient inutilisable durant la compilation, j'ai changé les flags de make (en passant à -j2 pour réduire la charge processeur) mais rien ne change.
+
+Je suis revenu sur l'idée d'utiliser QEMU comme machine virtuelle arm afin de compiler le binaire. J'ai eu de la peine à trouver des fichiers pour mettre en place une VM. J'ai enfin trouvé des fichiers pour faire une Debian ARM mais sur cette distribution Docker n'est pas disponible dans les repositories officiels, donc j'ai du trouvé une autre distribution fournissant Docker.
+
+Lien: http://www.n0nb.us/blog/2012/03/a-qemu-image-for-debian-armel/
+
+J'ai ensuite tenté de booter sur une Archlinux ARM (qui fournit Docker dans ses repos) mais impossible de faire booter la machine jusqu'au login.
+
+## 25.03.2016
+
+Suite avec QEMU. J'ai repris la VM avec Debian et tenté d'y déposer le binaire déjà compilé mais impossible de démarrer Docker.
+
+Lien: https://people.debian.org/~aurel32/qemu/armhf/
+
+J'ai tenté une autre approche en émulant un système ARM avec un chroot mais là aussi sans succès...
+
+Lien: https://github.com/RoEdAl/linux-raspberrypi-wsp/wiki/Building-ArchLinux-ARM-packages-ona-a-PC-using-QEMU-Chroot
+
+## 28.03.2016
+
+Lecture du livre "Using Docker".
+
+Résumons ce que nous avons actuellement:
+  * on possède un binaire ARM Docker qui inclu le daemon capable de lancer des containers
+  * on possède un Dockerfile qui permet de compiler Docker ARM sur une machine ARM
+  * cette compilation n'a pas aboutie à ce jour
+  * on sait comment générer un système Linux "maison"
+  * on sait comment ajouter/modifier la configuration du kernel pour ce système "maison"
+
+Pour la suite, je pense continuer avec les choses suivantes:
+  * modifier le système de la cible afin de pouvoir faire tourner Docker (du moins le binaire ARM téléchargé). On aura ainsi un système capable de faire tourner Docker. Il restera ensuite à savoir comment on peut cross-compiler ou compiler Docker pour la cible.
+  * attaquer les problèmes de sécurité
+

@@ -575,6 +575,7 @@ J'ai tenté une autre approche en émulant un système ARM avec un chroot mais l
 
 Lien: https://github.com/RoEdAl/linux-raspberrypi-wsp/wiki/Building-ArchLinux-ARM-packages-ona-a-PC-using-QEMU-Chroot
 
+
 ## 28.03.2016
 
 Lecture du livre "Using Docker".
@@ -590,3 +591,205 @@ Pour la suite, je pense continuer avec les choses suivantes:
   * modifier le système de la cible afin de pouvoir faire tourner Docker (du moins le binaire ARM téléchargé). On aura ainsi un système capable de faire tourner Docker. Il restera ensuite à savoir comment on peut cross-compiler ou compiler Docker pour la cible.
   * attaquer les problèmes de sécurité
 
+
+## 04.04.2016
+
+Suivi ce tuto pour faire tourner des images Docker ARM sur une machine x86. Lien: http://blog.hypriot.com/post/close-encounters-of-the-third-kind/
+Ca fonctionne, j'arrive à faire tourner le serveur web.
+
+But: concrétiser ce qui avait été tenté sur mon odroid perso.
+* voir si plus rapide
+* voir si se termine sans erreurs
+
+Pour suivre ce tuto, j'ai du installer Xubuntu x86 (c'est un choix, mais c'était plus simple sur une machine basée sur Ubuntu) sur un pc portable qui traînait chez moi.
+
+Partant de ce tuto, je me suis dit que je pourrais modifier le Dockerfile pour compiler en ARM sur une machine x86 (pas vraiment de la cross compilation mais de l'émulation). Après 2h d'agonie, la compilation a lamentablement plantée ! :sob:
+
+Voici une partie des logs de la compilation:
+
+``` bash
+Step 16 : ENV PATH /go/bin:/usr/local/go/bin:$PATH
+ ---> Running in acd1b787c9b3
+ ---> e8700bed27d2
+Removing intermediate container acd1b787c9b3
+Step 17 : ENV GOPATH /go:/go/src/github.com/docker/docker/vendor
+ ---> Running in a4f17cf2c7e9
+ ---> dffc7f125e9a
+Removing intermediate container a4f17cf2c7e9
+Step 18 : RUN cd /usr/local/go/src && ./make.bash --no-clean 2>&1
+ ---> Running in 2848e013f4f1
+# Building C bootstrap tool.
+cmd/dist
+
+# Building compilers and Go bootstrap tool for host, linux/arm.
+lib9
+libbio
+liblink
+cmd/cc
+cmd/gc
+cmd/5l
+cmd/5a
+cmd/5c
+cmd/5g
+runtime
+errors
+sync/atomic
+sync
+io
+unicode
+unicode/utf8
+unicode/utf16
+bytes
+math
+strings
+strconv
+bufio
+sort
+container/heap
+encoding/base64
+syscall
+time
+os
+reflect
+fmt
+encoding
+encoding/json
+flag
+path/filepath
+path
+io/ioutil
+log
+regexp/syntax
+regexp
+go/token
+go/scanner
+go/ast
+go/parser
+os/exec
+os/signal
+net/url
+text/template/parse
+text/template
+go/doc
+go/build
+cmd/go
+fatal error: rt_sigaction failure
+
+runtime stack:
+runtime.throw(0x334955)
+	/usr/local/go/src/runtime/panic.go:491 +0xa4
+runtime.setsig(0x40, 0xa5430, 0x348f01)
+	/usr/local/go/src/runtime/os_linux.c:302 +0xa8
+runtime.initsig()
+	/usr/local/go/src/runtime/signal_unix.c:39 +0x88
+mstart()
+	/usr/local/go/src/runtime/proc.c:856 +0x6c
+runtime.mstart()
+	/usr/local/go/src/runtime/proc.c:836 +0x4c
+
+goroutine 1 [runnable]:
+runtime.main()
+	/usr/local/go/src/runtime/proc.go:16
+runtime.goexit()
+	/usr/local/go/src/runtime/asm_arm.s:1322 +0x4
+INFO[3414] The command [/bin/sh -c cd /usr/local/go/src && ./make.bash --no-clean 2>&1] returned a non-zero code: 2
+Makefile:75: recipe for target 'build' failed
+make: *** [build] Error 1
+```
+
+L'erreur "princpale" est `fatal error: rt_sigaction failure`. Après quelques recherches, je suis tombé sur ces liens (https://bugs.launchpad.net/ubuntu/+source/golang/+bug/1501651 et https://groups.google.com/forum/#!topic/golang-nuts/MqKTX_XIOKE) qui indique qu'il s'agit d'une erreur connue de entre QEMU et Go à laquelle il n'y a pas de solution actuellement.
+
+
+## 06.04.2016
+
+Tentative de compiler Docker sans utiliser un container Docker (pour l'instant en x64). Pour cela, il faut suivre cette page du wiki de Docker https://github.com/docker/docker/blob/master/project/PACKAGERS.md.
+
+Ensuite, on effectue les commandes suivantes:
+
+``` bash
+git clone https://github.com/docker/docker docker_tmp
+export AUTO_GOPATH=1
+cd docker_tmp
+git checkout v1.10.3 -b gary
+
+# parmis les pré-requis, il manquait btrfs-progs
+yaourt btrfs-progs
+
+# on ignore devicemapper, car il y avait des erreurs.
+export DOCKER_BUILDTAGS='exclude_graphdriver_devicemapper'
+./hack/make.sh binary
+# le binaire se trouve dans ./bundles/1.10.3/binary
+```
+
+La compilation produit un binaire Docker x64. Quand on exécute le daemon, il y a des warning mais cela n'empeche pas de lancer des containers (en x64 toujours !).
+
+
+
+J'ai décider de laisser de côté la compilation de Docker de partir d'une distribution qui l'intègre. Cette distribution se nomme Archlinux ARM. 
+
+J'ai commencé par flasher la carte SD avec le système en suivant le site officiel: https://archlinuxarm.org/platforms/armv7/samsung/odroid-xu3
+
+Mise à jour et installation de Docker:
+
+``` bash
+pacman -Syyu
+reboot
+pacman -S docker
+systemctl enable docker
+systemctl start docker
+docker version
+```
+
+Sortie: 
+``` bash
+Client:
+ Version:      1.10.3
+ API version:  1.22
+ Go version:   go1.6
+ Git commit:   20f81dd
+ Built:        Sat Mar 12 12:49:56 2016
+ OS/Arch:      linux/arm
+
+Server:
+ Version:      1.10.3
+ API version:  1.22
+ Go version:   go1.6
+ Git commit:   20f81dd
+ Built:        Sat Mar 12 12:49:56 2016
+ OS/Arch:      linux/arm
+```
+
+On peut tester de lancer un container (basé sur ARM!):
+
+```bash
+docker run -it ioft/armhf-ubuntu /bin/bash
+```
+
+Comme preuve que c'est bien ubuntu qui est lancé (et pas Archlinux qui est l'hôte), on peut lancer `apt-get update` qui est une commande disponible sur Ubuntu mais absente sur Arch.
+
+```bash
+root@c8152e29e378: /root@c8152e29e378:/# apt-get update
+Hit http://ports.ubuntu.com wily InRelease
+Hit http://ports.ubuntu.com wily-updates InRelease
+Hit http://ports.ubuntu.com wily-security InRelease
+Get:1 http://ports.ubuntu.com wily/main Sources [1411 kB]
+Get:2 http://ports.ubuntu.com wily/restricted Sources [7171 B]
+Get:3 http://ports.ubuntu.com wily/universe armhf Packages [8507 kB]
+Get:4 http://ports.ubuntu.com wily-updates/main Sources [92.9 kB]
+Get:5 http://ports.ubuntu.com wily-updates/restricted Sources [3560 B]
+Get:6 http://ports.ubuntu.com wily-updates/universe Sources [24.9 kB]
+Get:7 http://ports.ubuntu.com wily-updates/main armhf Packages [245 kB]
+Get:8 http://ports.ubuntu.com wily-updates/restricted armhf Packages [12.5 kB]
+Get:9 http://ports.ubuntu.com wily-updates/universe armhf Packages [116 kB]
+Get:10 http://ports.ubuntu.com wily-security/main Sources [53.4 kB]
+Get:11 http://ports.ubuntu.com wily-security/restricted Sources [2681 B]
+Get:12 http://ports.ubuntu.com wily-security/universe Sources [11.7 kB]
+Get:13 http://ports.ubuntu.com wily-security/main armhf Packages [169 kB]
+Get:14 http://ports.ubuntu.com wily-security/restricted armhf Packages [12.5 kB]
+Get:15 http://ports.ubuntu.com wily-security/universe armhf Packages [66.2 kB]
+Get:16 http://ports.ubuntu.com wily/universe Sources [8976 kB]
+Get:17 http://ports.ubuntu.com wily/main armhf Packages [1793 kB]
+Get:18 http://ports.ubuntu.com wily/restricted armhf Packages [12.4 kB]
+Fetched 18.7 MB in 12s (1438 kB/s)                                             
+Reading package lists... Done
+```

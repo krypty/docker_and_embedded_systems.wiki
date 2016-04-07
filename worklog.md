@@ -725,7 +725,7 @@ La compilation produit un binaire Docker x64. Quand on exécute le daemon, il y 
 
 
 
-J'ai décider de laisser de côté la compilation de Docker de partir d'une distribution qui l'intègre. Cette distribution se nomme Archlinux ARM. 
+J'ai décider de laisser de côté la compilation de Docker de partir d'une distribution qui l'intègre. Cette distribution se nomme Archlinux ARM.
 
 J'ai commencé par flasher la carte SD avec le système en suivant le site officiel: https://archlinuxarm.org/platforms/armv7/samsung/odroid-xu3
 
@@ -740,7 +740,7 @@ systemctl start docker
 docker version
 ```
 
-Sortie: 
+Sortie:
 ``` bash
 Client:
  Version:      1.10.3
@@ -790,6 +790,16 @@ Get:15 http://ports.ubuntu.com wily-security/universe armhf Packages [66.2 kB]
 Get:16 http://ports.ubuntu.com wily/universe Sources [8976 kB]
 Get:17 http://ports.ubuntu.com wily/main armhf Packages [1793 kB]
 Get:18 http://ports.ubuntu.com wily/restricted armhf Packages [12.4 kB]
-Fetched 18.7 MB in 12s (1438 kB/s)                                             
+Fetched 18.7 MB in 12s (1438 kB/s)
 Reading package lists... Done
 ```
+
+## 06.04.2016
+
+Séance avec le prof, arrêt de la compilation de Docker et passage sur la partie sécurité. Décision commune de rédiger un document de mi-projet énumérant les pistes à suivre pour continuer la partie compilation.
+
+Début de rédaction de ce document.
+
+## 07.04.2016
+
+Suite de rédaction de ce rapport

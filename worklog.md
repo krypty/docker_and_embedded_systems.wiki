@@ -803,3 +803,15 @@ Début de rédaction de ce document.
 ## 07.04.2016
 
 Suite de rédaction de ce rapport
+
+## 13.04.2016
+
+Suite de rédaction de ce rapport
+
+## 14.04.2016
+
+Suite de rédaction de ce rapport
+
+## 15.04.2016
+
+Suite et fin de rédaction de ce rapport

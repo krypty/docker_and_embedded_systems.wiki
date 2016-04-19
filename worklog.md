@@ -694,7 +694,7 @@ runtime.goexit()
 	/usr/local/go/src/runtime/asm_arm.s:1322 +0x4
 INFO[3414] The command [/bin/sh -c cd /usr/local/go/src && ./make.bash --no-clean 2>&1] returned a non-zero code: 2
 Makefile:75: recipe for target 'build' failed
-make: *** [build] Error 1
+make: ** [build] Error 1
 ```
 
 L'erreur "princpale" est `fatal error: rt_sigaction failure`. Après quelques recherches, je suis tombé sur ces liens (https://bugs.launchpad.net/ubuntu/+source/golang/+bug/1501651 et https://groups.google.com/forum/#!topic/golang-nuts/MqKTX_XIOKE) qui indique qu'il s'agit d'une erreur connue de entre QEMU et Go à laquelle il n'y a pas de solution actuellement.
@@ -815,3 +815,157 @@ Suite de rédaction de ce rapport
 ## 15.04.2016
 
 Suite et fin de rédaction de ce rapport
+
+## 18.04.2016
+
+Modification des mots de passes pour root et alarm
+Ajout de sudo pour l'user alarm.
+
+Docker mettent à disposition un benchmark de securité permettant de tester un ensemble de bonnes pratiques quant à la mise en production de containers Docker. https://github.com/docker/docker-bench-security
+
+Pour pouvoir exécuter ce benchmark, il faut modifier le Dockerfile afin que l'image de base soit une image ARM.
+Ici, sont répertoriées les images ARMv7: https://hub.docker.com/u/armhf/
+
+``` bash
+git clone https://github.com/docker/docker-bench-security.git
+cd docker-bench-security
+vim Dockerfile
+```
+
+Modifier la ligne 3 `FROM alpine:3.2` par `FROM armhf/alpine:3.2`.
+
+Lancement du benchmark:
+
+``` bash
+docker build -t docker-bench-security .
+sh docker-bench-security.sh
+```
+
+Output actuel:
+
+``` bash
+# ------------------------------------------------------------------------------
+# Docker Bench for Security v1.0.0
+#
+# Docker, Inc. (c) 2015
+#
+# Checks for dozens of common best-practices around deploying Docker containers in production.
+# Inspired by the CIS Docker 1.6 Benchmark:
+# https://benchmarks.cisecurity.org/tools2/docker/CIS_Docker_1.6_Benchmark_v1.0.0.pdf
+# ------------------------------------------------------------------------------
+
+Initializing Mon Apr 18 15:15:30 UTC 2016
+
+
+[INFO] 1 - Host Configuration
+[WARN] 1.1  - Create a separate partition for containers
+[PASS] 1.2  - Use an updated Linux Kernel
+[PASS] 1.4  - Remove all non-essential services from the host - Network
+[WARN] 1.5  - Keep Docker up to date
+[WARN]       * Using 1.10.3, when 1.11.0 is current as of 2016-04-13
+[INFO]       * Your operating system vendor may provide support and security maintenance for docker
+[INFO] 1.6  - Only allow trusted users to control Docker daemon
+[INFO]      * docker:x:996:
+[WARN] 1.7  - Failed to inspect: auditctl command not found.
+[WARN] 1.8  - Failed to inspect: auditctl command not found.
+[WARN] 1.9  - Failed to inspect: auditctl command not found.
+[WARN] 1.10 - Failed to inspect: auditctl command not found.
+[WARN] 1.11 - Failed to inspect: auditctl command not found.
+[INFO] 1.12 - Audit Docker files and directories - /etc/default/docker
+[INFO]      * File not found
+[INFO] 1.13 - Audit Docker files and directories - /etc/docker/daemon.json
+[INFO]      * File not found
+[INFO] 1.14 - Audit Docker files and directories - /usr/bin/docker-containerd
+[INFO]      * File not found
+[INFO] 1.15 - Audit Docker files and directories - /usr/bin/docker-runc
+[INFO]      * File not found
+
+
+[INFO] 2 - Docker Daemon Configuration
+[WARN] 2.1  - Restrict network traffic between containers
+[PASS] 2.2  - Set the logging level
+[PASS] 2.3  - Allow Docker to make changes to iptables
+[PASS] 2.4  - Do not use insecure registries
+[WARN] 2.5  - Do not use the aufs storage driver
+[INFO] 2.6  - Configure TLS authentication for Docker daemon
+[INFO]      * Docker daemon not listening on TCP
+[INFO] 2.7 - Set default ulimit as appropriate
+[INFO]      * Default ulimit doesn't appear to be set
+[WARN] 2.8  - Enable user namespace support
+[PASS] 2.9  - Confirm default cgroup usage
+[PASS] 2.10 - Do not change base device size until needed
+[WARN] 2.11 - Use authorization plugin
+[WARN] 2.12 - Configure centralized and remote logging
+[WARN] 2.13 - Disable operations on legacy registry (v1)
+
+
+[INFO] 3 - Docker Daemon Configuration Files
+[PASS] 3.1  - Verify that docker.service file ownership is set to root:root
+[PASS] 3.2  - Verify that docker.service file permissions are set to 644
+[PASS] 3.3  - Verify that docker.socket file ownership is set to root:root
+[PASS] 3.4  - Verify that docker.socket file permissions are set to 644
+[PASS] 3.5  - Verify that /etc/docker directory ownership is set to root:root
+[PASS] 3.6  - Verify that /etc/docker directory permissions are set to 755
+[INFO] 3.7  - Verify that registry certificate file ownership is set to root:root
+[INFO]      * Directory not found
+[INFO] 3.8  - Verify that registry certificate file permissions are set to 444
+[INFO]      * Directory not found
+[INFO] 3.9  - Verify that TLS CA certificate file ownership is set to root:root
+[INFO]      * No TLS CA certificate found
+[INFO] 3.10 - Verify that TLS CA certificate file permissions are set to 444
+[INFO]      * No TLS CA certificate found
+[INFO] 3.11 - Verify that Docker server certificate file ownership is set to root:root
+[INFO]      * No TLS Server certificate found
+[INFO] 3.12 - Verify that Docker server certificate file permissions are set to 444
+[INFO]      * No TLS Server certificate found
+[INFO] 3.13 - Verify that Docker server key file ownership is set to root:root
+[INFO]      * No TLS Key found
+[INFO] 3.14 - Verify that Docker server key file permissions are set to 400
+[INFO]      * No TLS Key found
+[PASS] 3.15 - Verify that Docker socket file ownership is set to root:docker
+[PASS] 3.16 - Verify that Docker socket file permissions are set to 660
+[INFO] 3.17 - Verify that daemon.json file ownership is set to root:root
+[INFO]      * File not found
+[INFO] 3.18 - Verify that daemon.json file permissions are set to 644
+[INFO]      * File not found
+[INFO] 3.19 - Verify that /etc/default/docker file ownership is set to root:root
+[INFO]      * File not found
+[INFO] 3.20 - Verify that /etc/default/docker file permissions are set to 644
+[INFO]      * File not found
+
+
+[INFO] 4 - Container Images and Build Files
+[INFO] 4.1  - Create a user for the container
+[INFO]      * No containers running
+[WARN] 4.5  - Enable Content trust for Docker
+
+
+[INFO] 5  - Container Runtime
+[INFO]      * No containers running, skipping Section 5
+
+
+[INFO] 6  - Docker Security Operations
+[INFO] 6.4 - Avoid image sprawl
+[INFO]      * There are currently: 2 images
+[INFO] 6.5 - Avoid container sprawl
+[INFO]      * There are currently a total of 4 containers, with 0 of them currently running
+```
+
+Attention:
+
+_Also note that the default image and Dockerfile uses FROM: alpine which doesn't contain auditctl, this will generate errors in section 1.8 to 1.18. Distribution specific Dockerfiles that fixes this issue are available in the distros directory._
+
+On peut également se baser sur une image Debian fournies dans le dossier distros. Là aussi, il faut modifier le Dockerfile pour utiliser une image de base ARM.
+
+```bash
+mv Dockerfile Dockerfile_old
+mv distros/Dockerfile.debian Dockerfile
+
+docker build -t docker-bench-security .
+sh docker-bench-security.sh
+```
+Note: Cela prend beaucoup plus de temps que la version basée sur alpine.
+
+Au final, utiliser la version debian ne change pas grand chose, auditctl étant là aussi absent.
+
+J'ai aussi trouvé ceci pour sécuriser le kernel, mais je ne sais pas encore si c'est dans le scope de ce projet: https://grsecurity.net/download.php#test

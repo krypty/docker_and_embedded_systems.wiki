@@ -969,3 +969,31 @@ Note: Cela prend beaucoup plus de temps que la version basée sur alpine.
 Au final, utiliser la version debian ne change pas grand chose, auditctl étant là aussi absent.
 
 J'ai aussi trouvé ceci pour sécuriser le kernel, mais je ne sais pas encore si c'est dans le scope de ce projet: https://grsecurity.net/download.php#test
+
+## 20.04.2016
+
+Lecture du document Docker Security (en partie), afin de voir ce qu'il serait intéressant de mettre en place.
+
+Relecture du rapport de semestre et de Bachelor de l'élève précédent, car maintenant j'ai un peu plus de recul:
+
+Améliorations possibles que je pourrais apporter (seulement ce qui est en lien avec la sécurité):
+
+* image minimale basé sur Busybox (appelé 'Linux léger' dans le rapport) remplacé par Alpine Linux (existe en version ARM et Intel)
+  * sensiblement la même taille
+  * intègre un gestionnaire de paquets
+  * est mise à jour par la communauté
+  * spécification de la version à utiliser
+  * plus simple à mettre en place
+  * est la manière recommandée de procéder: http://www.lemondeinformatique.fr/actualites/lire-docker-la-bascule-d-ubuntu-vers-alpine-linux-heurte-des-utilisateurs-63874.html et https://news.ycombinator.com/item?id=11000827
+
+* être un peu plus précis sur l'isolation et partage de périphériques entre la machine hôte et le container. Voir: https://docs.docker.com/engine/reference/run/#runtime-privilege-and-linux-capabilities
+
+* "Mise à jour" d'un container Docker depuis le système de fichier hôte (en manipulant les fichiers /var/lib/docker/aufs/...)  n'est pas une bonne idée, à mon avis car:
+  * j'ai pas _l'impression_ que ce dossier (/var/lib/docker...) soit fait pour cela
+  * Un container devrait être immuable selon Docker (http://fr.slideshare.net/jpetazzo/immutable-infrastructure-with-docker-and-containers-gluecon-2015). C'est à dire qu'un container s'éxecute et c'est tout ! Pour les mises à jour ou toutes autres modifications de la configuration ou du système de fichier, on recrée un container (avec une config modifiée). Comme le dit l'auteur des slides: "Never upgrade a server again. Never update your code. Instead, create new servers, and throw away the old ones!" 
+  * En mettant à jour (à chaud ou directement depuis le filesystem hôte), on perd cette notion d'immutabilité. En utilisant des containers immuables, on peut les versionner et donc revenir en arrière sans soucis.
+  * Un container ne devrait jamais contenir des données métiers (ou de configuration, voire même toutes données que l'on souhaiterait garder, exemples les logs) mais devrait les partager sur via un dossier partagé au moment de l'exécution du container (commande -v pour les dossiers ou VOLUME dans un Dockerfile)
+  * Suite du point précédent: De cette manière, les containers deviennent immuables et jetables facillitant ainsi mises à jour, sauvegardes et versionning
+
+* _Personnellement_, je pense que produire une application Docker est plus intéressante à partir d'un Dockerfile qu'à partir d'une suite de `docker commit` Voir: https://getcarina.com/docs/best-practices/docker-best-practices-dockerfile/
+* Suite du point précédent: On veut pouvoir revenir en arrière à tout moment. C'est le pricipe du rollback évoqué dans le rapport. Au chapitre 7.3 de ce dernier, l'élève effectue des rollbacks grâce aux commandes `docker history` et `docker history`. Je pense que c'est une mauvaise idée et qu'il serait plus simple et pratique de rester dans l'esprit du container jetable. En effet, si on build une image à partir d'un Dockerfile et qu'on versionne ce Dockerfile (et les fichiers qui l'accompagnent) avec git par exemple, c'est beaucoup plus pratique à partager (size(Dockerfile + fichiers de l'app) < size(container)) et on sait exactement ce que contient à l'instant t (ou au tag t) le container rien qu'en lisant le Dockerfile qu'il l'a produit.

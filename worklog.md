@@ -978,7 +978,7 @@ Relecture du rapport de semestre et de Bachelor de l'élève précédent, car ma
 
 Améliorations possibles que je pourrais apporter (seulement ce qui est en lien avec la sécurité):
 
-* image minimale basé sur Busybox (appelé 'Linux léger' dans le rapport) remplacé par Alpine Linux (existe en version ARM et Intel)
+* image minimale basée sur Busybox (appelé 'Linux léger' dans le rapport) remplacée par Alpine Linux (existe en version ARM et Intel)
   * sensiblement la même taille
   * intègre un gestionnaire de paquets
   * est mise à jour par la communauté
@@ -990,10 +990,256 @@ Améliorations possibles que je pourrais apporter (seulement ce qui est en lien 
 
 * "Mise à jour" d'un container Docker depuis le système de fichier hôte (en manipulant les fichiers /var/lib/docker/aufs/...)  n'est pas une bonne idée, à mon avis car:
   * j'ai pas _l'impression_ que ce dossier (/var/lib/docker...) soit fait pour cela
-  * Un container devrait être immuable selon Docker (http://fr.slideshare.net/jpetazzo/immutable-infrastructure-with-docker-and-containers-gluecon-2015). C'est à dire qu'un container s'éxecute et c'est tout ! Pour les mises à jour ou toutes autres modifications de la configuration ou du système de fichier, on recrée un container (avec une config modifiée). Comme le dit l'auteur des slides: "Never upgrade a server again. Never update your code. Instead, create new servers, and throw away the old ones!" 
+  * Un container devrait être immuable selon Docker (http://fr.slideshare.net/jpetazzo/immutable-infrastructure-with-docker-and-containers-gluecon-2015). C'est à dire qu'un container s'éxecute et c'est tout ! Pour les mises à jour ou toutes autres modifications de la configuration ou du système de fichier, on recrée un container (avec une config modifiée). Comme le dit l'auteur des slides: "Never upgrade a server again. Never update your code. Instead, create new servers, and throw away the old ones!"
   * En mettant à jour (à chaud ou directement depuis le filesystem hôte), on perd cette notion d'immutabilité. En utilisant des containers immuables, on peut les versionner et donc revenir en arrière sans soucis.
   * Un container ne devrait jamais contenir des données métiers (ou de configuration, voire même toutes données que l'on souhaiterait garder, exemples les logs) mais devrait les partager sur via un dossier partagé au moment de l'exécution du container (commande -v pour les dossiers ou VOLUME dans un Dockerfile)
   * Suite du point précédent: De cette manière, les containers deviennent immuables et jetables facillitant ainsi mises à jour, sauvegardes et versionning
 
 * _Personnellement_, je pense que produire une application Docker est plus intéressante à partir d'un Dockerfile qu'à partir d'une suite de `docker commit` Voir: https://getcarina.com/docs/best-practices/docker-best-practices-dockerfile/
 * Suite du point précédent: On veut pouvoir revenir en arrière à tout moment. C'est le pricipe du rollback évoqué dans le rapport. Au chapitre 7.3 de ce dernier, l'élève effectue des rollbacks grâce aux commandes `docker history` et `docker history`. Je pense que c'est une mauvaise idée et qu'il serait plus simple et pratique de rester dans l'esprit du container jetable. En effet, si on build une image à partir d'un Dockerfile et qu'on versionne ce Dockerfile (et les fichiers qui l'accompagnent) avec git par exemple, c'est beaucoup plus pratique à partager (size(Dockerfile + fichiers de l'app) < size(container)) et on sait exactement ce que contient à l'instant t (ou au tag t) le container rien qu'en lisant le Dockerfile qu'il l'a produit.
+
+## 25.04.2016
+
+Suite du projet concernant la partie sécurité. L'idée est de travailler par couche, de les explorer et d'implémenter quelques techniques ou procédures visant à sécuriser Docker et ses containers.
+
+Les couches choisies sont les suivantes:
+
+* Compilation de Docker
+* Installation de Docker sur la cible
+* OS hôte
+* Images
+* Containers
+
+Les deux premiers points ne seront pas traités car je n'ai pas réussi à porter Docker sur la cible.
+
+Pour chaque couche, j'aimerais lister un ensemble de bonnes pratiques ou de configuration qui permettent de rendre l'exécution de containers Docker plus sécurisée. Parmi cette liste, j'explorerai quelques points plus en profondeur.
+
+Aujourd'hui, je m'attaque donc à la couche "OS Hôte".
+
+Voici une liste des choses qu'il peut être intéressant de réaliser pour cette couche.
+
+* Création d'un utilisateur Docker sur le système hôte qui gérera les containers. Restriction de ces droits pour une utilisation de Docker.
+* Partition séparée et chiffrement de celle-ci pour le stockage des données liées à Docker
+* Modifications du kernel pour rendre l'utilisation de Docker plus sûre
+* Revue du benchmark de sécurité proposé par Docker.
+
+Je commence par le benchmark de sécurité de Docker.
+
+Voici la sortie actuelle (donc sans modification du système):
+
+``` bash
+# ------------------------------------------------------------------------------
+# Docker Bench for Security v1.0.0
+#
+# Docker, Inc. (c) 2015
+#
+# Checks for dozens of common best-practices around deploying Docker containers in production.
+# Inspired by the CIS Docker 1.6 Benchmark:
+# https://benchmarks.cisecurity.org/tools2/docker/CIS_Docker_1.6_Benchmark_v1.0.0.pdf
+# ------------------------------------------------------------------------------
+
+Initializing Mon Apr 25 14:45:35 UTC 2016
+
+
+[INFO] 1 - Host Configuration
+[WARN] 1.1  - Create a separate partition for containers
+[PASS] 1.2  - Use an updated Linux Kernel
+[PASS] 1.4  - Remove all non-essential services from the host - Network
+[WARN] 1.5  - Keep Docker up to date
+[WARN]       * Using 1.10.3, when 1.11.0 is current as of 2016-04-13
+[INFO]       * Your operating system vendor may provide support and security maintenance for docker
+[INFO] 1.6  - Only allow trusted users to control Docker daemon
+[INFO]      * docker:x:996:alarm
+[WARN] 1.7  - Failed to inspect: auditctl command not found.
+[WARN] 1.8  - Failed to inspect: auditctl command not found.
+[WARN] 1.9  - Failed to inspect: auditctl command not found.
+[WARN] 1.10 - Failed to inspect: auditctl command not found.
+[WARN] 1.11 - Failed to inspect: auditctl command not found.
+[INFO] 1.12 - Audit Docker files and directories - /etc/default/docker
+[INFO]      * File not found
+[INFO] 1.13 - Audit Docker files and directories - /etc/docker/daemon.json
+[INFO]      * File not found
+[INFO] 1.14 - Audit Docker files and directories - /usr/bin/docker-containerd
+[INFO]      * File not found
+[INFO] 1.15 - Audit Docker files and directories - /usr/bin/docker-runc
+[INFO]      * File not found
+
+
+[INFO] 2 - Docker Daemon Configuration
+[WARN] 2.1  - Restrict network traffic between containers
+[PASS] 2.2  - Set the logging level
+[PASS] 2.3  - Allow Docker to make changes to iptables
+[PASS] 2.4  - Do not use insecure registries
+[WARN] 2.5  - Do not use the aufs storage driver
+[INFO] 2.6  - Configure TLS authentication for Docker daemon
+[INFO]      * Docker daemon not listening on TCP
+[INFO] 2.7 - Set default ulimit as appropriate
+[INFO]      * Default ulimit doesnt appear to be set
+[WARN] 2.8  - Enable user namespace support
+[PASS] 2.9  - Confirm default cgroup usage
+[PASS] 2.10 - Do not change base device size until needed
+[WARN] 2.11 - Use authorization plugin
+[WARN] 2.12 - Configure centralized and remote logging
+[WARN] 2.13 - Disable operations on legacy registry (v1)
+
+
+[INFO] 3 - Docker Daemon Configuration Files
+[PASS] 3.1  - Verify that docker.service file ownership is set to root:root
+[PASS] 3.2  - Verify that docker.service file permissions are set to 644
+[PASS] 3.3  - Verify that docker.socket file ownership is set to root:root
+[PASS] 3.4  - Verify that docker.socket file permissions are set to 644
+[PASS] 3.5  - Verify that /etc/docker directory ownership is set to root:root
+[PASS] 3.6  - Verify that /etc/docker directory permissions are set to 755
+[INFO] 3.7  - Verify that registry certificate file ownership is set to root:root
+[INFO]      * Directory not found
+[INFO] 3.8  - Verify that registry certificate file permissions are set to 444
+[INFO]      * Directory not found
+[INFO] 3.9  - Verify that TLS CA certificate file ownership is set to root:root
+[INFO]      * No TLS CA certificate found
+[INFO] 3.10 - Verify that TLS CA certificate file permissions are set to 444
+[INFO]      * No TLS CA certificate found
+[INFO] 3.11 - Verify that Docker server certificate file ownership is set to root:root
+[INFO]      * No TLS Server certificate found
+[INFO] 3.12 - Verify that Docker server certificate file permissions are set to 444
+[INFO]      * No TLS Server certificate found
+[INFO] 3.13 - Verify that Docker server key file ownership is set to root:root
+[INFO]      * No TLS Key found
+[INFO] 3.14 - Verify that Docker server key file permissions are set to 400
+[INFO]      * No TLS Key found
+[PASS] 3.15 - Verify that Docker socket file ownership is set to root:docker
+[PASS] 3.16 - Verify that Docker socket file permissions are set to 660
+[INFO] 3.17 - Verify that daemon.json file ownership is set to root:root
+[INFO]      * File not found
+[INFO] 3.18 - Verify that daemon.json file permissions are set to 644
+[INFO]      * File not found
+[INFO] 3.19 - Verify that /etc/default/docker file ownership is set to root:root
+[INFO]      * File not found
+[INFO] 3.20 - Verify that /etc/default/docker file permissions are set to 644
+[INFO]      * File not found
+
+
+[INFO] 4 - Container Images and Build Files
+[INFO] 4.1  - Create a user for the container
+[INFO]      * No containers running
+[WARN] 4.5  - Enable Content trust for Docker
+
+
+[INFO] 5  - Container Runtime
+[INFO]      * No containers running, skipping Section 5
+
+
+[INFO] 6  - Docker Security Operations
+[INFO] 6.4 - Avoid image sprawl
+[INFO]      * There are currently: 4 images
+[INFO] 6.5 - Avoid container sprawl
+[INFO]      * There are currently a total of 4 containers, with 0 of them currently running
+```
+
+Passage en revue de cette sortie:
+
+Les détails des points testés se trouvent dans ce document: https://benchmarks.cisecurity.org/tools2/docker/CIS_Docker_1.11.0_Benchmark_v1.0.0.pdf
+
+### [WARN] 1.1  - Create a separate partition for containers
+
+Création d'une partition séparée pour les containers. Ceci sera effectué plus tard dans le projet.
+
+### [WARN] 1.5  - Keep Docker up to date
+
+On est dépendant du package Docker fournie avec la distribution qu'on utilise (ici Archlinux ARM). Action à effectuer: aucune
+
+### Points 1.7 à 1.11: Failed to inspect: auditctl command not found.
+
+Nécessite le paquet `audit` et *un kernel compatible*. On ne s'occupe donc pas de ces points ici. On y reviendra peut être quand on modifiera le kernel par la suite.
+
+Plus d'info ici: https://wiki.archlinux.org/index.php/Audit_framework
+
+
+### [WARN] 2.1  - Restrict network traffic between containers
+
+Par défaut, le traffic réseau est autorisé entre containers du même hôte. On devrait désactiver ce comportement par défaut et explicitement autoriser une communication entre containers grâce au "linking".
+
+Pour remédier à ceci, il faut lancer le *daemon* Docker avec cette option: `docker daemon --icc=false`
+
+A faire sur la cible:
+
+``` bash
+sudo vim /usr/lib/systemd/system/docker.service
+```
+
+Ajouter l'option `icc=false` à l'instruction `ExecStart`. Le résultat devrait ressembler à ceci:
+
+```bash
+ExecStart=/usr/bin/docker daemon -H fd:// --icc=false
+```
+
+Redémarrage du *daemon*:
+
+```bash
+sudo systemctl daemon-reload # recharge la configuration des services
+sudo systemctl restart docker # relance le service docker
+```
+
+TODO report: parler un brièvement de la gestion du réseau avec Docker ou ajouter un lien l'expliquant. Lien: https://docs.docker.com/engine/userguide/networking/
+
+Résultat du benchmark après cette modification: *[PASS] 2.1  - Restrict network traffic between containers*
+
+### [WARN] 2.5  - Do not use the aufs storage driver
+
+
+Lecture des articles suivants pour comprendre comment cela fonctionne: 
+* https://docs.docker.com/engine/userguide/storagedriver/imagesandcontainers/
+* https://docs.docker.com/engine/userguide/storagedriver/selectadriver/
+
+Pour stocker les images et les différentes couches qui les composent, Docker utilise un driver de stockage. Un driver de stockage (driver storage) est l'implémentation d'une abstraction de services liés à la gestion des couches des images et de la couche inscriptible (writable) des containers. L'utilisation d'un driver ou d'un autre est transparent pour l'utilisateur. Cependant, une certaine implémentation,Aufs, est considérées peu stable et peut causer des crashes au niveau du kernel(source: https://benchmarks.cisecurity.org/tools2/docker/CIS_Docker_1.11.0_Benchmark_v1.0.0.pdf, page 45). et est donc à remplacer par un autre driver de stockage comme devicemapper par exemple.
+
+Inconvénient: aufs est le seul driver de stockage qui permet aux containers de partager "executable and shared library memory" (todo: à traduire). Cela peut être utile si la cible fait tourner des milliers de containers utilisant les mêmes programmes ou librairies. (source: le même PDF). 
+
+Je pense que dans le cadre d'une carte embarquée, on ne va pas faire tourner des milliers de containers en même temps et par conséquent changer de driver storage n'est pas un problème.
+
+Par défaut Docker utilise `devicemapper` mais suivant la distribution ou la plateforme utilisée, un autre storage driver est utilisé. Dans le cas présent, aufs est malheuresement utilisé.
+
+Vérification que `device-mapper` est présent sur le système:
+
+``` bash
+[alarm@alarm docker-bench-security]$ sudo pacman -Qi device-mapper
+Name            : device-mapper
+Version         : 2.02.149-1
+Description     : Device mapper userspace library and tools
+Architecture    : armv7h
+URL             : http://sourceware.org/dm/
+Licenses        : GPL2  LGPL2.1
+Groups          : base
+Provides        : None
+Depends On      : glibc  systemd
+Optional Deps   : None
+Required By     : cryptsetup  docker  lvm2
+Optional For    : None
+Conflicts With  : None
+Replaces        : None
+Installed Size  : 871.00 KiB
+Packager        : Arch Linux ARM Build System <builder+xu2@archlinuxarm.org>
+Build Date      : Sun Apr 17 12:52:54 2016
+Install Date    : Mon Apr 18 14:12:44 2016
+Install Reason  : Explicitly installed
+Install Script  : No
+Validated By    : SHA-256 Sum
+```
+
+Comme avant, on change les paramètres de lancement du daemon Docker:
+
+``` bash
+sudo vim /usr/lib/systemd/system/docker.service
+```
+
+Ajouter l'option `--storage-driver=devicemapper` à l'instruction `ExecStart`. Le résultat devrait ressembler à ceci:
+
+```bash
+ExecStart=/usr/bin/docker daemon -H fd:// --icc=false --storage-driver=devicemapper
+```
+
+```bash
+sudo systemctl daemon-reload # recharge la configuration des services
+sudo systemctl restart docker # relance le service docker
+```
+
+todo: 2.8 usernamespace

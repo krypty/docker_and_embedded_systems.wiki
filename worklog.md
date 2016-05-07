@@ -1185,14 +1185,14 @@ Résultat du benchmark après cette modification: *[PASS] 2.1  - Restrict networ
 
 ### [WARN] 2.5  - Do not use the aufs storage driver
 
-
-Lecture des articles suivants pour comprendre comment cela fonctionne: 
+Lecture des articles suivants pour comprendre comment cela fonctionne:
 * https://docs.docker.com/engine/userguide/storagedriver/imagesandcontainers/
 * https://docs.docker.com/engine/userguide/storagedriver/selectadriver/
+* 27.06.2016: https://jpetazzo.github.io/assets/2015-03-03-not-so-deep-dive-into-docker-storage-drivers.html#37
 
 Pour stocker les images et les différentes couches qui les composent, Docker utilise un driver de stockage. Un driver de stockage (driver storage) est l'implémentation d'une abstraction de services liés à la gestion des couches des images et de la couche inscriptible (writable) des containers. L'utilisation d'un driver ou d'un autre est transparent pour l'utilisateur. Cependant, une certaine implémentation,Aufs, est considérées peu stable et peut causer des crashes au niveau du kernel(source: https://benchmarks.cisecurity.org/tools2/docker/CIS_Docker_1.11.0_Benchmark_v1.0.0.pdf, page 45). et est donc à remplacer par un autre driver de stockage comme devicemapper par exemple.
 
-Inconvénient: aufs est le seul driver de stockage qui permet aux containers de partager "executable and shared library memory" (todo: à traduire). Cela peut être utile si la cible fait tourner des milliers de containers utilisant les mêmes programmes ou librairies. (source: le même PDF). 
+Inconvénient: aufs est le seul driver de stockage qui permet aux containers de partager "executable and shared library memory" (todo: à traduire). Cela peut être utile si la cible fait tourner des milliers de containers utilisant les mêmes programmes ou librairies. (source: le même PDF).
 
 Je pense que dans le cadre d'une carte embarquée, on ne va pas faire tourner des milliers de containers en même temps et par conséquent changer de driver storage n'est pas un problème.
 
@@ -1242,4 +1242,33 @@ sudo systemctl daemon-reload # recharge la configuration des services
 sudo systemctl restart docker # relance le service docker
 ```
 
-todo: 2.8 usernamespace
+## 27.04.2016
+
+Suite du security benchmark.
+
+### [WARN] 2.8  - Enable user namespace support
+
+Définissions avant tout ce que sont les namespaces et leur lien avec Docker
+
+sources:
+* https://www.toptal.com/linux/separation-anxiety-isolating-your-system-with-linux-namespaces
+* www.jrslv.com/docker-1-10/
+* http://crosbymichael.com/creating-containers-part-1.html
+* https://blog.yadutaf.fr/2013/12/22/introduction-to-linux-namespaces-part-1-uts/
+* https://blog.yadutaf.fr/2016/04/14/docker-for-your-users-introducing-user-namespace/
+* http://linuxfr.org/users/w3blogfr/journaux/docker-1-10-et-les-user-namespace
+
+Les namespaces permettent d'isoler certaines fonctionnalités d'un système d'exploitation utilisant Linux. Comme chroot permet aux processus de voir comme racine un dossier isolé du système et non pas la "vraie" racine, les namespaces isolent certains aspects du système comme les processus, les interfaces réseaux, les points de montage, etc.
+
+Jusqu'à très récemment (docker < 1.10.0), Docker supportait les namespaces suivants:
+
+* PID namespace, chaque conteneur a ses propres id de processus
+* UTS namespace, pour avoir son propre hostname
+* IPC namespace, qui permet d'isoler les Communications Inter-Processus
+* Network namespace, chaque conteneur peux avoir sa propre interface réseau, son ip, ses règles de filtrage
+
+source: http://linuxfr.org/users/w3blogfr/journaux/docker-1-10-et-les-user-namespace
+
+Il y a peu de temps, Docker ajouté le support d'un nouveau namespace: user namespace. Celui-ci permet à un processus d'avoir les droits root au sein d'un namespace mais pas en dehors. Avant, Docker lançait les containers en root ce qui pouvait poser problème de sécurité si un processus dans le container venait à en sortir; il se retrouverait root sur le système hôte. Avec la prise en charge de ce namespace, un container Docker a l'impression d'être root alors qu'il n'est, en réalité, qu'un utilisateur normal sur le système hôte.
+
+todo: ajouter la manipulation pour activer cette fonctionnalité
